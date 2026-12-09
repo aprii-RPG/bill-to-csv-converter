@@ -1,0 +1,6 @@
+{
+  "name": "BillSheet — PDF Bill to CSV Converter",
+  "description": "Convert any bill or invoice PDF into your exact custom CSV format with structured extraction, side-by-side verification, and batch export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
