@@ -138,8 +138,11 @@ function describeColumnForPrompt(col: CsvColumn, index: number, schema: CsvSchem
   return `- ${parts.join(' | ')}`;
 }
 
-async function createServer() {
+export async function createServer(
+  options: { serveFrontend?: boolean } = {}
+) {
   const app = express();
+  const serveFrontend = options.serveFrontend ?? true;
   app.use(express.json({ limit: '35mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -483,29 +486,33 @@ async function createServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      const indexFile = path.join(distPath, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
-        res.status(404).send('Build output not found. Run npm run build first.');
-      }
-    });
+  if (serveFrontend) {
+    if (process.env.NODE_ENV !== 'production') {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.resolve(__dirname, 'dist');
+      app.use(express.static(distPath));
+      app.get('*', (_req, res) => {
+        const indexFile = path.join(distPath, 'index.html');
+        if (fs.existsSync(indexFile)) {
+          res.sendFile(indexFile);
+        } else {
+          res.status(404).send('Build output not found. Run npm run build first.');
+        }
+      });
+    }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`BillSheet server running at http://localhost:${PORT}`);
-  });
+  return app;
 }
 
-createServer();
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  createServer().then((app) => app.listen(PORT, '0.0.0.0', () => {
+    console.log(`BillSheet server running at http://localhost:${PORT}`);
+  }));
+}

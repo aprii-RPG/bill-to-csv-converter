@@ -38,6 +38,10 @@ The React and TypeScript interface handles uploads, format configuration, review
 
 5. Open [http://localhost:3000](http://localhost:3000).
 
+## Deploy on Vercel
+
+Deploy the project with Vite's production build. The functions in `api/` expose the bill conversion and schema inference endpoints alongside the static frontend. Add `GEMINI_API_KEY` in the Vercel project's Environment Variables settings, then redeploy; do not commit the key.
+
 ## Project checks
 
 ```sh
