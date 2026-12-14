@@ -16,6 +16,7 @@ export interface CsvColumn {
   id: string;
   header: string;
   type: ColumnType;
+  dateFormat?: string;
   instruction: string;
   defaultValue: string;
   required: boolean;

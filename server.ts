@@ -119,8 +119,9 @@ function describeColumnForPrompt(col: CsvColumn, index: number, schema: CsvSchem
   if (col.type === 'static') {
     parts.push(`Rule: Always output the exact static value "${col.defaultValue}"`);
   } else {
-    if (col.type === 'date' && schema.dialect.dateFormat !== 'AS_DEFINED') {
-      parts.push(`Date Format: ${schema.dialect.dateFormat}`);
+    const dateFormat = col.dateFormat ?? schema.dialect.dateFormat;
+    if (col.type === 'date' && dateFormat !== 'AS_DEFINED') {
+      parts.push(`Date Format: ${dateFormat}`);
     }
     if (col.type === 'currency' && schema.dialect.stripCurrencySymbol) {
       parts.push('Format: Numeric value only, omit currency symbols and thousand separators (e.g. 1250.50)');
