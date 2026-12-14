@@ -203,12 +203,9 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>('workspace');
   const [bills, setBills] = useState<BillDocument[]>([
     PRELOADED_REFERENCE_BILL,
-    PRELOADED_SECOND_VENDOR_BILL,
-    PRELOADED_THIRD_VENDOR_BILL,
-    PRELOADED_FOURTH_VENDOR_BILL,
   ]);
   const [selectedBillId, setSelectedBillId] = useState<string | null>(
-    PRELOADED_FOURTH_VENDOR_BILL.id
+    PRELOADED_REFERENCE_BILL.id
   );
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
 
