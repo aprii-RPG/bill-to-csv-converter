@@ -58,15 +58,25 @@ function normalizeLookupText(val: string | undefined): string {
   return (val ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
 }
 
-function makeRegistryKey(prefixKey: string, party: string, product: string): string {
-  return `${prefixKey}::${normalizeLookupText(party)}||${normalizeLookupText(product)}`;
+function makeRegistryKey(
+  prefixKey: string,
+  party: string,
+  product: string,
+  pack: string
+): string {
+  return `${prefixKey}::${normalizeLookupText(party)}||${normalizeLookupText(product)}||${normalizeLookupText(pack)}`;
 }
 
-function findPartyAndProductColumns(
+function findItemIdentityColumns(
   columns: CsvSchemaTemplate['columns']
-): { partyColId: string | null; productColId: string | null } {
+): {
+  partyColId: string | null;
+  productColId: string | null;
+  packColId: string | null;
+} {
   let partyColId: string | null = null;
   let productColId: string | null = null;
+  let packColId: string | null = null;
 
   for (const col of columns) {
     if (col.type === 'sequence') continue;
@@ -81,6 +91,11 @@ function findPartyAndProductColumns(
     ) {
       partyColId = col.id;
     } else if (
+      !packColId &&
+      (h === 'pack' || h.includes('packing') || h.includes('package'))
+    ) {
+      packColId = col.id;
+    } else if (
       !productColId &&
       !h.includes('code') &&
       (h.includes('product') ||
@@ -91,7 +106,7 @@ function findPartyAndProductColumns(
       productColId = col.id;
     }
   }
-  return { partyColId, productColId };
+  return { partyColId, productColId, packColId };
 }
 
 function buildBaselineItemRegistry(): Record<string, string> {
@@ -106,9 +121,10 @@ function buildBaselineItemRegistry(): Record<string, string> {
     for (const row of bill.rows) {
       const party = row.ex_supplier;
       const product = row.ex_product;
+      const pack = row.ex_pack;
       const code = row.ex_item_code;
       if (party && product && code) {
-        baseline[makeRegistryKey('APRI', party, product)] = code;
+        baseline[makeRegistryKey('APRI', party, product, pack)] = code;
       }
     }
   }
@@ -239,14 +255,20 @@ export default function App() {
     (
       pattern: string,
       party: string,
-      product: string
+      product: string,
+      pack: string
     ): string => {
       const prefixKey = getSequencePrefixKey(pattern);
       const normParty = normalizeLookupText(party);
       const normProduct = normalizeLookupText(product);
 
       if (normParty && normProduct) {
-        const regKey = makeRegistryKey(prefixKey, normParty, normProduct);
+        const regKey = makeRegistryKey(
+          prefixKey,
+          normParty,
+          normProduct,
+          normalizeLookupText(pack)
+        );
         const existing = itemRegistryRef.current[regKey];
         if (existing) {
           return existing;
@@ -359,20 +381,21 @@ export default function App() {
 
         const rawRows = payload.rows || [];
         const seqCols = schemaSnapshot.columns.filter((c) => c.type === 'sequence');
-        const { partyColId, productColId } = findPartyAndProductColumns(
-          schemaSnapshot.columns
-        );
+        const { partyColId, productColId, packColId } =
+          findItemIdentityColumns(schemaSnapshot.columns);
 
         const returnedRows = rawRows.map((row) => {
           if (seqCols.length === 0) return row;
           const nextRow = { ...row };
           const party = partyColId ? (nextRow[partyColId] ?? '') : '';
           const product = productColId ? (nextRow[productColId] ?? '') : '';
+          const pack = packColId ? (nextRow[packColId] ?? '') : '';
           seqCols.forEach((col) => {
             nextRow[col.id] = resolveItemCodeForRow(
               col.defaultValue || 'ASR01',
               party,
-              product
+              product,
+              pack
             );
           });
           return nextRow;
@@ -563,13 +586,13 @@ export default function App() {
       const targetBill = bills.find((b) => b.id === billId);
       const targetRow = targetBill?.rows[rowIndex];
       if (targetRow && value.trim()) {
-        const { partyColId, productColId } = findPartyAndProductColumns(
-          activeSchema.columns
-        );
+        const { partyColId, productColId, packColId } =
+          findItemIdentityColumns(activeSchema.columns);
         const party = partyColId ? (targetRow[partyColId] ?? '') : '';
         const product = productColId ? (targetRow[productColId] ?? '') : '';
+        const pack = packColId ? (targetRow[packColId] ?? '') : '';
         if (normalizeLookupText(party) && normalizeLookupText(product)) {
-          const regKey = makeRegistryKey(patternKey, party, product);
+          const regKey = makeRegistryKey(patternKey, party, product, pack);
           itemRegistryRef.current = {
             ...itemRegistryRef.current,
             [regKey]: value.trim(),
