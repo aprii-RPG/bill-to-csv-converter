@@ -12,10 +12,10 @@ export const DEFAULT_DIALECT: CsvDialect = {
 
 const EXACT_SAMPLE_CSV = [
   'Invoice_No,Date,Supplier,Sn.,Item_Code,Product,Pack,HSN,Batch,Exp,Qty,Fr,Mrp,Rate,SD,CD,DIS,Value,Gst%,Amount',
-  'WW010641,07-12-2026,RAJPAL TRADERS,1,APRI01,GEMSICA K27 CAP,10*15,30049099,_7LW13IJUF,31/07/2028,3,0,238.50,31.50,0.00,0.00,0.00,94.50,5.00,99.22',
-  'WW010641,07-12-2026,RAJPAL TRADERS,2,APRI02,GEMSICA K27 STRONG 10\'S,10/10,300450,_7LW13IJXD,30/06/2028,3,0,290.00,38.85,0.00,0.00,0.00,116.55,5.00,122.37',
-  '2627-SL-71886,08-12-2026,PRADIP HEALTHCARE PVT. LTD.,1,APRI41,Homide Eye Drop,5ML,300220,26BE0038,31/07/2029,1,0,34.39,26.20,0.00,5.00,0.00,24.89,5.00,26.13',
-  '2627-SL-71886,08-12-2026,PRADIP HEALTHCARE PVT. LTD.,3,APRI43,Gluconorm G 2,15S,300490,UC02035,31/07/2028,2,0,359.75,274.10,0.00,5.00,0.00,520.79,5.00,546.83',
+  'WW010641,07-12-2026,RAJPAL TRADERS,1,APRI01,GEMSICA K27 CAP,10*15,30049099,_7LW13IJUF,JUL-28,3,0,238.50,31.50,0.00,0.00,0.00,94.50,5.00,99.22',
+  'WW010641,07-12-2026,RAJPAL TRADERS,2,APRI02,GEMSICA K27 STRONG 10\'S,10/10,300450,_7LW13IJXD,JUN-28,3,0,290.00,38.85,0.00,0.00,0.00,116.55,5.00,122.37',
+  '2627-SL-71886,08-12-2026,PRADIP HEALTHCARE PVT. LTD.,1,APRI41,Homide Eye Drop,5ML,300220,26BE0038,JUL-29,1,0,34.39,26.20,0.00,5.00,0.00,24.89,5.00,26.13',
+  '2627-SL-71886,08-12-2026,PRADIP HEALTHCARE PVT. LTD.,3,APRI43,Gluconorm G 2,15S,300490,UC02035,JUL-28,2,0,359.75,274.10,0.00,5.00,0.00,520.79,5.00,546.83',
 ].join('\n');
 
 export const EXACT_PDF_SCHEMA_TEMPLATE: CsvSchemaTemplate = {
@@ -104,9 +104,9 @@ export const EXACT_PDF_SCHEMA_TEMPLATE: CsvSchemaTemplate = {
       id: 'ex_exp',
       header: 'Exp',
       type: 'date',
-      dateFormat: 'DD/MM/YYYY',
+      dateFormat: 'MMM-YY',
       instruction:
-        'Expiry date if present. Convert MM/YY or MM-YY to DD/MM/YYYY, using the last day of the expiry month.',
+        'Expiry date if present. Convert MM/YY or MM-YY to MMM-YY, using a three-letter month abbreviation and two-digit year (for example, MAR-29).',
       defaultValue: '',
       required: false,
     },

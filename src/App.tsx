@@ -11,6 +11,7 @@ import { SchemaEditor } from './components/SchemaEditor.tsx';
 import { TopBar, type AppView } from './components/TopBar.tsx';
 import {
   DEFAULT_DIALECT,
+  EXACT_PDF_SCHEMA_TEMPLATE,
   INITIAL_SCHEMA_TEMPLATES,
   PRELOADED_REFERENCE_BILL,
   PRELOADED_SECOND_VENDOR_BILL,
@@ -181,19 +182,30 @@ function loadSavedSchemas(): CsvSchemaTemplate[] {
     if (Array.isArray(parsed) && parsed.length > 0) {
       return parsed.map((schema) => {
         if (schema.id !== 'preset_exact_pdf_bill') return schema;
+        const currentExpiryColumn = EXACT_PDF_SCHEMA_TEMPLATE.columns.find(
+          (column) => column.id === 'ex_exp'
+        );
         return {
           ...schema,
-          columns: schema.columns.map((column) =>
-            column.id === 'ex_item_code' &&
-            column.type === 'sequence' &&
-            column.defaultValue === 'APRI01'
+          sampleCsvText: EXACT_PDF_SCHEMA_TEMPLATE.sampleCsvText,
+          columns: schema.columns.map((column) => {
+            if (column.id === 'ex_exp' && currentExpiryColumn) {
+              return {
+                ...column,
+                dateFormat: currentExpiryColumn.dateFormat,
+                instruction: currentExpiryColumn.instruction,
+              };
+            }
+            return column.id === 'ex_item_code' &&
+              column.type === 'sequence' &&
+              column.defaultValue === 'APRI01'
               ? {
                   ...column,
                   defaultValue: 'ASR01',
                   instruction: column.instruction.replace('APRI01', 'ASR01'),
                 }
-              : column
-          ),
+              : column;
+          }),
         };
       });
     }
