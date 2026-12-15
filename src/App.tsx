@@ -185,6 +185,9 @@ function loadSavedSchemas(): CsvSchemaTemplate[] {
         const currentExpiryColumn = EXACT_PDF_SCHEMA_TEMPLATE.columns.find(
           (column) => column.id === 'ex_exp'
         );
+        const currentDisColumn = EXACT_PDF_SCHEMA_TEMPLATE.columns.find(
+          (column) => column.id === 'ex_dis'
+        );
         return {
           ...schema,
           sampleCsvText: EXACT_PDF_SCHEMA_TEMPLATE.sampleCsvText,
@@ -194,6 +197,13 @@ function loadSavedSchemas(): CsvSchemaTemplate[] {
                 ...column,
                 dateFormat: currentExpiryColumn.dateFormat,
                 instruction: currentExpiryColumn.instruction,
+              };
+            }
+            if (column.id === 'ex_dis' && currentDisColumn) {
+              return {
+                ...column,
+                type: currentDisColumn.type,
+                instruction: currentDisColumn.instruction,
               };
             }
             return column.id === 'ex_item_code' &&

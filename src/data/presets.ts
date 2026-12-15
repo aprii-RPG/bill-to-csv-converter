@@ -163,8 +163,9 @@ export const EXACT_PDF_SCHEMA_TEMPLATE: CsvSchemaTemplate = {
     {
       id: 'ex_dis',
       header: 'DIS',
-      type: 'static',
-      instruction: 'Unused column — always 0.00 (discounts map to CD, scheme discounts map to SD)',
+      type: 'number',
+      instruction:
+        'Trade discount from TD / TD% / Trade Discount column (e.g. 7.50% -> 7.50); 0.00 if blank or none',
       defaultValue: '0.00',
       required: false,
     },
