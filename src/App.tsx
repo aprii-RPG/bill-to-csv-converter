@@ -32,13 +32,12 @@ import {
   getSequencePrefixKey,
   serializeRowsToCsv,
 } from './utils/csv.ts';
+import { EXPECTED_BILLING_ACCOUNT_NAME } from './utils/billingAccount.ts';
 
 const STORAGE_SCHEMAS_KEY = 'billsheet_schemas_v5';
 const STORAGE_ACTIVE_SCHEMA_KEY = 'billsheet_active_schema_v5';
 const STORAGE_SEQ_COUNTERS_KEY = 'billsheet_seq_counters_v1';
 const STORAGE_ITEM_REGISTRY_KEY = 'billsheet_item_registry_v1';
-const EXPECTED_BILLING_ACCOUNT_NAME =
-  'SHRI DHANLAXMI GENERIC MEDICAL STORE PVT LTD';
 const BILL_MIME_TYPES_BY_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf',
   jpg: 'image/jpeg',
@@ -810,21 +809,30 @@ export default function App() {
               className="text-lg font-semibold text-amber-900"
             >
               {billingAccountAlerts[0].actualName
-                ? 'Billing account name mismatch'
+                ? 'Please verify the bill-to account'
                 : 'Billing account name could not be verified'}
             </h2>
             <p
               id="billing-account-alert-description"
               className="mt-3 text-sm text-slate-700"
             >
-              The bill "{billingAccountAlerts[0].fileName}" shows the Billing To / A/C
-              Name as{' '}
-              <strong>
-                {billingAccountAlerts[0].actualName || 'not found or unreadable'}
-              </strong>
-              . The expected name is{' '}
-              <strong>{EXPECTED_BILLING_ACCOUNT_NAME}</strong>. Please verify this
-              bill before using its extracted data.
+              {billingAccountAlerts[0].actualName ? (
+                <>
+                  The bill "{billingAccountAlerts[0].fileName}" is addressed to{' '}
+                  <strong>{billingAccountAlerts[0].actualName}</strong>. Your
+                  account is <strong>{EXPECTED_BILLING_ACCOUNT_NAME}</strong>.
+                  This name does not appear to be a close variation of your
+                  account name. Please confirm the bill is for your business
+                </>
+              ) : (
+                <>
+                  We couldn't read a Billing To / A/C Name on "
+                  {billingAccountAlerts[0].fileName}". Your account is{' '}
+                  <strong>{EXPECTED_BILLING_ACCOUNT_NAME}</strong>. Please check
+                  the bill manually before using its extracted data
+                </>
+              )}
+              .
             </p>
             <button
               type="button"

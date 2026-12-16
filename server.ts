@@ -9,6 +9,10 @@ import type {
   CsvSchemaTemplate,
   ExtractedRow,
 } from './src/types/schema.ts';
+import {
+  EXPECTED_BILLING_ACCOUNT_NAME,
+  isExpectedBillingAccountName,
+} from './src/utils/billingAccount.ts';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -22,9 +26,6 @@ const SUPPORTED_BILL_MIME_TYPES = new Set([
   'image/png',
   'image/webp',
 ]);
-const EXPECTED_BILLING_ACCOUNT_NAME =
-  'SHRI DHANLAXMI GENERIC MEDICAL STORE PVT LTD';
-
 interface ConvertRequestBody {
   fileName?: string;
   mimeType?: string;
@@ -45,10 +46,6 @@ function formatSequenceCode(pattern: string, zeroBasedIndex: number): string {
   const padWidth = startNumStr.length;
   const nextNum = startNum + zeroBasedIndex;
   return `${prefix}${String(nextNum).padStart(padWidth, '0')}`;
-}
-
-function normalizeBillingAccountName(value: string): string {
-  return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 function getAiClient(): GoogleGenAI {
@@ -224,7 +221,7 @@ export async function createServer(
         '1. Return a JSON object with detectedBillType, billSummary, warnings, and rows.',
         '2. Every object in "rows" MUST include all keys: ' + requiredKeys.join(', ') + '.',
         '3. If a field is missing from the bill, use its configured fallback or empty string "". Do NOT output "N/A" or "null" unless configured as fallback.',
-        `4. Carefully inspect the "Billing To", "Bill To", or "A/C Name" section and return its exact name as billingToAccountName. Do not use the seller/vendor name. If it is absent or unreadable, return an empty string. The expected billing account is "${EXPECTED_BILLING_ACCOUNT_NAME}".`,
+        '4. Carefully inspect the "Billing To", "Bill To", or "A/C Name" section and return its exact name as billingToAccountName. Do not use the seller/vendor name. If it is absent or unreadable, return an empty string.',
         '5. Add concise warnings if critical totals appear illegible, truncated, or ambiguous.',
       ].join('\n');
 
@@ -297,9 +294,7 @@ export async function createServer(
         rows?: Record<string, string>[];
       };
       const billingToAccountName = parsed.billingToAccountName?.trim() ?? '';
-      const billingAccountMatches =
-        normalizeBillingAccountName(billingToAccountName) ===
-        normalizeBillingAccountName(EXPECTED_BILLING_ACCOUNT_NAME);
+      const billingAccountMatches = isExpectedBillingAccountName(billingToAccountName);
       const warnings = Array.isArray(parsed.warnings) ? parsed.warnings : [];
       if (!billingAccountMatches) {
         warnings.push(
