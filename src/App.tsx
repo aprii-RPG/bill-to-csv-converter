@@ -37,6 +37,8 @@ const STORAGE_SCHEMAS_KEY = 'billsheet_schemas_v5';
 const STORAGE_ACTIVE_SCHEMA_KEY = 'billsheet_active_schema_v5';
 const STORAGE_SEQ_COUNTERS_KEY = 'billsheet_seq_counters_v1';
 const STORAGE_ITEM_REGISTRY_KEY = 'billsheet_item_registry_v1';
+const EXPECTED_BILLING_ACCOUNT_NAME =
+  'SHRI DHANLAXMI GENERIC MEDICAL STORE PVT LTD';
 const BILL_MIME_TYPES_BY_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf',
   jpg: 'image/jpeg',
@@ -246,6 +248,9 @@ export default function App() {
     PRELOADED_REFERENCE_BILL.id
   );
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [billingAccountAlerts, setBillingAccountAlerts] = useState<
+    { fileName: string; actualName: string }[]
+  >([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const billsRef = useRef<BillDocument[]>(bills);
@@ -402,6 +407,13 @@ export default function App() {
         }
 
         const rawRows = payload.rows || [];
+        if (payload.billingAccountMatches !== true) {
+          const actualName = payload.billingToAccountName?.trim() ?? '';
+          setBillingAccountAlerts((current) => [
+            ...current,
+            { fileName, actualName },
+          ]);
+        }
         const seqCols = schemaSnapshot.columns.filter((c) => c.type === 'sequence');
         const { partyColId, productColId, packColId } =
           findItemIdentityColumns(schemaSnapshot.columns);
@@ -431,6 +443,8 @@ export default function App() {
                   status: 'completed',
                   detectedBillType: payload.detectedBillType || 'Bill Document',
                   billSummary: payload.billSummary || '',
+                  billingToAccountName: payload.billingToAccountName || '',
+                  billingAccountMatches: payload.billingAccountMatches === true,
                   warnings: payload.warnings || [],
                   rows: returnedRows,
                   processedAt: new Date().toISOString(),
@@ -776,6 +790,53 @@ export default function App() {
       {uploadNotice && (
         <div className="bg-amber-50 border-b border-amber-200 px-6 py-2 text-xs text-amber-900">
           {uploadNotice}
+        </div>
+      )}
+
+      {billingAccountAlerts.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          role="presentation"
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="billing-account-alert-title"
+            aria-describedby="billing-account-alert-description"
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="billing-account-alert-title"
+              className="text-lg font-semibold text-amber-900"
+            >
+              {billingAccountAlerts[0].actualName
+                ? 'Billing account name mismatch'
+                : 'Billing account name could not be verified'}
+            </h2>
+            <p
+              id="billing-account-alert-description"
+              className="mt-3 text-sm text-slate-700"
+            >
+              The bill "{billingAccountAlerts[0].fileName}" shows the Billing To / A/C
+              Name as{' '}
+              <strong>
+                {billingAccountAlerts[0].actualName || 'not found or unreadable'}
+              </strong>
+              . The expected name is{' '}
+              <strong>{EXPECTED_BILLING_ACCOUNT_NAME}</strong>. Please verify this
+              bill before using its extracted data.
+            </p>
+            <button
+              type="button"
+              autoFocus
+              onClick={() =>
+                setBillingAccountAlerts((current) => current.slice(1))
+              }
+              className="mt-5 rounded-md bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-600 focus:ring-offset-2"
+            >
+              Review bill
+            </button>
+          </section>
         </div>
       )}
 

@@ -57,6 +57,8 @@ export interface BillDocument {
   errorMessage?: string;
   detectedBillType?: string;
   billSummary?: string;
+  billingToAccountName?: string;
+  billingAccountMatches?: boolean;
   warnings?: string[];
   rows: ExtractedRow[];
   processedAt?: string;
@@ -65,6 +67,8 @@ export interface BillDocument {
 export interface ConvertBillResponse {
   detectedBillType: string;
   billSummary: string;
+  billingToAccountName: string;
+  billingAccountMatches: boolean;
   warnings: string[];
   rows: ExtractedRow[];
 }

@@ -22,6 +22,8 @@ const SUPPORTED_BILL_MIME_TYPES = new Set([
   'image/png',
   'image/webp',
 ]);
+const EXPECTED_BILLING_ACCOUNT_NAME =
+  'SHRI DHANLAXMI GENERIC MEDICAL STORE PVT LTD';
 
 interface ConvertRequestBody {
   fileName?: string;
@@ -43,6 +45,10 @@ function formatSequenceCode(pattern: string, zeroBasedIndex: number): string {
   const padWidth = startNumStr.length;
   const nextNum = startNum + zeroBasedIndex;
   return `${prefix}${String(nextNum).padStart(padWidth, '0')}`;
+}
+
+function normalizeBillingAccountName(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 function getAiClient(): GoogleGenAI {
@@ -218,7 +224,8 @@ export async function createServer(
         '1. Return a JSON object with detectedBillType, billSummary, warnings, and rows.',
         '2. Every object in "rows" MUST include all keys: ' + requiredKeys.join(', ') + '.',
         '3. If a field is missing from the bill, use its configured fallback or empty string "". Do NOT output "N/A" or "null" unless configured as fallback.',
-        '4. Add concise warnings only if critical totals appear illegible, truncated, or ambiguous.',
+        `4. Carefully inspect the "Billing To", "Bill To", or "A/C Name" section and return its exact name as billingToAccountName. Do not use the seller/vendor name. If it is absent or unreadable, return an empty string. The expected billing account is "${EXPECTED_BILLING_ACCOUNT_NAME}".`,
+        '5. Add concise warnings if critical totals appear illegible, truncated, or ambiguous.',
       ].join('\n');
 
       const response = await generateWithRetry(() =>
@@ -250,6 +257,11 @@ export async function createServer(
                   type: Type.STRING,
                   description: 'One concise sentence summarizing vendor, bill date, and grand total.',
                 },
+                billingToAccountName: {
+                  type: Type.STRING,
+                  description:
+                    'Exact name shown in the bill-to, billing-to, or A/C name section; empty string if absent or unreadable. Do not use the seller/vendor name.',
+                },
                 warnings: {
                   type: Type.ARRAY,
                   items: { type: Type.STRING },
@@ -264,7 +276,13 @@ export async function createServer(
                   },
                 },
               },
-              required: ['detectedBillType', 'billSummary', 'warnings', 'rows'],
+              required: [
+                'detectedBillType',
+                'billSummary',
+                'billingToAccountName',
+                'warnings',
+                'rows',
+              ],
             },
           },
         })
@@ -274,9 +292,22 @@ export async function createServer(
       const parsed = JSON.parse(rawText) as {
         detectedBillType?: string;
         billSummary?: string;
+        billingToAccountName?: string;
         warnings?: string[];
         rows?: Record<string, string>[];
       };
+      const billingToAccountName = parsed.billingToAccountName?.trim() ?? '';
+      const billingAccountMatches =
+        normalizeBillingAccountName(billingToAccountName) ===
+        normalizeBillingAccountName(EXPECTED_BILLING_ACCOUNT_NAME);
+      const warnings = Array.isArray(parsed.warnings) ? parsed.warnings : [];
+      if (!billingAccountMatches) {
+        warnings.push(
+          billingToAccountName
+            ? `Billing To / A/C Name is "${billingToAccountName}", but the expected name is "${EXPECTED_BILLING_ACCOUNT_NAME}".`
+            : `Could not verify the Billing To / A/C Name. Expected "${EXPECTED_BILLING_ACCOUNT_NAME}".`
+        );
+      }
 
       const safeOffset = Number.isFinite(sequenceOffset) && sequenceOffset >= 0 ? Math.floor(sequenceOffset) : 0;
 
@@ -302,7 +333,9 @@ export async function createServer(
       res.json({
         detectedBillType: parsed.detectedBillType || 'Bill Document',
         billSummary: parsed.billSummary || 'Extracted structured bill data.',
-        warnings: Array.isArray(parsed.warnings) ? parsed.warnings : [],
+        billingToAccountName,
+        billingAccountMatches,
+        warnings,
         rows: mappedRows,
       });
     } catch (error) {
