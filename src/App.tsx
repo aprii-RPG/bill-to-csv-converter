@@ -34,6 +34,7 @@ import {
   serializeRowsToCsv,
 } from './utils/csv.ts';
 import { EXPECTED_BILLING_ACCOUNT_NAME } from './utils/billingAccount.ts';
+import { prepareBillFile } from './utils/billUpload.ts';
 
 const STORAGE_SCHEMAS_KEY = 'billsheet_schemas_v5';
 const STORAGE_ACTIVE_SCHEMA_KEY = 'billsheet_active_schema_v5';
@@ -357,8 +358,15 @@ export default function App() {
     };
   }, []);
 
-  const ensureBase64Data = useCallback(async (bill: BillDocument): Promise<string> => {
-    if (bill.base64Data) return bill.base64Data;
+  const ensureBase64Data = useCallback(async (
+    bill: BillDocument
+  ): Promise<{ base64Data: string; mimeType: string }> => {
+    if (bill.base64Data) {
+      return {
+        base64Data: bill.base64Data,
+        mimeType: bill.processingMimeType || bill.mimeType,
+      };
+    }
     const res = await fetch(bill.objectUrl);
     if (!res.ok) {
       throw new Error(`Unable to load file bytes for ${bill.fileName}`);
@@ -367,11 +375,17 @@ export default function App() {
     const file = new File([blob], bill.fileName, {
       type: bill.mimeType || 'application/pdf',
     });
-    const encoded = await fileToBase64(file);
+    const preparedFile = await prepareBillFile(file);
+    const encoded = await fileToBase64(preparedFile);
+    const mimeType = preparedFile.type || bill.mimeType;
     setBills((prev) =>
-      prev.map((b) => (b.id === bill.id ? { ...b, base64Data: encoded } : b))
+      prev.map((b) =>
+        b.id === bill.id
+          ? { ...b, base64Data: encoded, processingMimeType: mimeType }
+          : b
+      )
     );
-    return encoded;
+    return { base64Data: encoded, mimeType };
   }, []);
 
   const convertBillWithSchema = useCallback(
@@ -402,9 +416,31 @@ export default function App() {
           }),
         });
 
-        const payload = (await res.json()) as Partial<ConvertBillResponse> & {
-          error?: string;
-        };
+        const responseText = await res.text();
+        let payload: Partial<ConvertBillResponse> & { error?: string };
+        try {
+          payload = JSON.parse(responseText) as Partial<ConvertBillResponse> & {
+            error?: string;
+          };
+        } catch {
+          const responseMessage = responseText
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (
+            res.status === 413 ||
+            /request entity too large|payload too large/i.test(responseMessage)
+          ) {
+            throw new Error(
+              `The bill "${fileName}" is too large for the server to accept. Large photos are compressed automatically; crop the bill page or reduce the PDF size and retry.`
+            );
+          }
+          throw new Error(
+            responseMessage
+              ? `The conversion server returned an unexpected response (${res.status}): ${responseMessage.slice(0, 200)}`
+              : `The conversion server returned an empty response (${res.status}).`
+          );
+        }
 
         if (!res.ok) {
           throw new Error(payload.error || `Server error (${res.status})`);
@@ -499,19 +535,30 @@ export default function App() {
       for (const { file, mimeType } of validFiles) {
         const id = `bill_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         const objectUrl = URL.createObjectURL(file);
-        const base64Data = await fileToBase64(file);
-        newDocs.push({
-          id,
-          fileName: file.name,
-          fileSize: file.size,
-          mimeType,
-          objectUrl,
-          base64Data,
-          status: 'queued',
-          rows: [],
-        });
+        try {
+          const preparedFile = await prepareBillFile(file);
+          const base64Data = await fileToBase64(preparedFile);
+          newDocs.push({
+            id,
+            fileName: file.name,
+            fileSize: file.size,
+            mimeType,
+            processingMimeType: preparedFile.type || mimeType,
+            objectUrl,
+            base64Data,
+            status: 'queued',
+            rows: [],
+          });
+        } catch (error) {
+          URL.revokeObjectURL(objectUrl);
+          const message =
+            error instanceof Error ? error.message : 'Unable to prepare bill file.';
+          setUploadNotice(`${file.name}: ${message}`);
+          setTimeout(() => setUploadNotice(null), 6000);
+        }
       }
 
+      if (newDocs.length === 0) return;
       setBills((prev) => [...prev, ...newDocs]);
       setSelectedBillId(newDocs[0]?.id ?? null);
       setActiveView('workspace');
@@ -521,7 +568,7 @@ export default function App() {
           doc.id,
           doc.base64Data,
           doc.fileName,
-          doc.mimeType,
+          doc.processingMimeType || doc.mimeType,
           schemaSnapshot
         );
       }
@@ -540,12 +587,12 @@ export default function App() {
     const target = bills.find((b) => b.id === billId);
     if (!target) return;
     try {
-      const data = await ensureBase64Data(target);
+      const prepared = await ensureBase64Data(target);
       await convertBillWithSchema(
         target.id,
-        data,
+        prepared.base64Data,
         target.fileName,
-        target.mimeType,
+        prepared.mimeType,
         activeSchema
       );
     } catch (err) {
@@ -563,12 +610,12 @@ export default function App() {
     const snapshot = activeSchema;
     for (const bill of bills) {
       try {
-        const data = await ensureBase64Data(bill);
+        const prepared = await ensureBase64Data(bill);
         await convertBillWithSchema(
           bill.id,
-          data,
+          prepared.base64Data,
           bill.fileName,
-          bill.mimeType,
+          prepared.mimeType,
           snapshot
         );
       } catch (err) {

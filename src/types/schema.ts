@@ -57,6 +57,7 @@ export interface BillDocument {
   fileName: string;
   fileSize: number;
   mimeType: string;
+  processingMimeType?: string;
   objectUrl: string;
   base64Data: string;
   status: BillStatus;

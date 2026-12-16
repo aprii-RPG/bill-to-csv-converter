@@ -520,6 +520,20 @@ export async function createServer(
     }
   });
 
+  app.use((error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (
+      error instanceof Error &&
+      'type' in error &&
+      error.type === 'entity.too.large'
+    ) {
+      res.status(413).json({
+        error: 'Bill upload is too large for the server. Reduce the file size and retry.',
+      });
+      return;
+    }
+    next(error);
+  });
+
   if (serveFrontend) {
     if (process.env.NODE_ENV !== 'production') {
       const { createServer: createViteServer } = await import('vite');
