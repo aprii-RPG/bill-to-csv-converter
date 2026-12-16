@@ -44,6 +44,12 @@ export interface CsvSchemaTemplate {
 
 export type BillStatus = 'queued' | 'processing' | 'completed' | 'error';
 
+export type BillingAccountMatchStatus =
+  | 'exact'
+  | 'recognized'
+  | 'mismatch'
+  | 'unknown';
+
 export type ExtractedRow = Record<string, string>;
 
 export interface BillDocument {
@@ -59,6 +65,7 @@ export interface BillDocument {
   billSummary?: string;
   billingToAccountName?: string;
   billingAccountMatches?: boolean;
+  billingAccountMatchStatus?: BillingAccountMatchStatus;
   warnings?: string[];
   rows: ExtractedRow[];
   processedAt?: string;
@@ -69,6 +76,7 @@ export interface ConvertBillResponse {
   billSummary: string;
   billingToAccountName: string;
   billingAccountMatches: boolean;
+  billingAccountMatchStatus: BillingAccountMatchStatus;
   warnings: string[];
   rows: ExtractedRow[];
 }

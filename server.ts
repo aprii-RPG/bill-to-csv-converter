@@ -11,7 +11,7 @@ import type {
 } from './src/types/schema.ts';
 import {
   EXPECTED_BILLING_ACCOUNT_NAME,
-  isExpectedBillingAccountName,
+  getBillingAccountMatchStatus,
 } from './src/utils/billingAccount.ts';
 
 dotenv.config({ path: '.env.local' });
@@ -294,7 +294,11 @@ export async function createServer(
         rows?: Record<string, string>[];
       };
       const billingToAccountName = parsed.billingToAccountName?.trim() ?? '';
-      const billingAccountMatches = isExpectedBillingAccountName(billingToAccountName);
+      const billingAccountMatchStatus =
+        getBillingAccountMatchStatus(billingToAccountName);
+      const billingAccountMatches =
+        billingAccountMatchStatus === 'exact' ||
+        billingAccountMatchStatus === 'recognized';
       const warnings = Array.isArray(parsed.warnings) ? parsed.warnings : [];
       if (!billingAccountMatches) {
         warnings.push(
@@ -330,6 +334,7 @@ export async function createServer(
         billSummary: parsed.billSummary || 'Extracted structured bill data.',
         billingToAccountName,
         billingAccountMatches,
+        billingAccountMatchStatus,
         warnings,
         rows: mappedRows,
       });

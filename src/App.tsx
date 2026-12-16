@@ -23,6 +23,7 @@ import type {
   ConvertBillResponse,
   CsvSchemaTemplate,
   ExtractedRow,
+  BillingAccountMatchStatus,
 } from './types/schema.ts';
 import {
   createColumnId,
@@ -248,7 +249,11 @@ export default function App() {
   );
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [billingAccountAlerts, setBillingAccountAlerts] = useState<
-    { fileName: string; actualName: string }[]
+    {
+      fileName: string;
+      actualName: string;
+      status: BillingAccountMatchStatus;
+    }[]
   >([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -406,11 +411,13 @@ export default function App() {
         }
 
         const rawRows = payload.rows || [];
-        if (payload.billingAccountMatches !== true) {
+        const billingAccountMatchStatus =
+          payload.billingAccountMatchStatus ?? 'unknown';
+        if (billingAccountMatchStatus !== 'exact') {
           const actualName = payload.billingToAccountName?.trim() ?? '';
           setBillingAccountAlerts((current) => [
             ...current,
-            { fileName, actualName },
+            { fileName, actualName, status: billingAccountMatchStatus },
           ]);
         }
         const seqCols = schemaSnapshot.columns.filter((c) => c.type === 'sequence');
@@ -444,6 +451,7 @@ export default function App() {
                   billSummary: payload.billSummary || '',
                   billingToAccountName: payload.billingToAccountName || '',
                   billingAccountMatches: payload.billingAccountMatches === true,
+                  billingAccountMatchStatus,
                   warnings: payload.warnings || [],
                   rows: returnedRows,
                   processedAt: new Date().toISOString(),
@@ -802,13 +810,23 @@ export default function App() {
             aria-modal="true"
             aria-labelledby="billing-account-alert-title"
             aria-describedby="billing-account-alert-description"
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+            className={`w-full max-w-md rounded-xl bg-white p-6 shadow-xl ${
+              billingAccountAlerts[0].status === 'recognized'
+                ? 'border border-emerald-200'
+                : ''
+            }`}
           >
             <h2
               id="billing-account-alert-title"
-              className="text-lg font-semibold text-amber-900"
+              className={`text-lg font-semibold ${
+                billingAccountAlerts[0].status === 'recognized'
+                  ? 'text-emerald-800'
+                  : 'text-amber-900'
+              }`}
             >
-              {billingAccountAlerts[0].actualName
+              {billingAccountAlerts[0].status === 'recognized'
+                ? 'Billing account recognized'
+                : billingAccountAlerts[0].actualName
                 ? 'Please verify the bill-to account'
                 : 'Billing account name could not be verified'}
             </h2>
@@ -816,7 +834,14 @@ export default function App() {
               id="billing-account-alert-description"
               className="mt-3 text-sm text-slate-700"
             >
-              {billingAccountAlerts[0].actualName ? (
+              {billingAccountAlerts[0].status === 'recognized' ? (
+                <>
+                  The bill is addressed to{' '}
+                  <strong>{billingAccountAlerts[0].actualName}</strong>. We
+                  recognize this as a valid variation of your account name,{' '}
+                  <strong>{EXPECTED_BILLING_ACCOUNT_NAME}</strong>.
+                </>
+              ) : billingAccountAlerts[0].actualName ? (
                 <>
                   The bill "{billingAccountAlerts[0].fileName}" is addressed to{' '}
                   <strong>{billingAccountAlerts[0].actualName}</strong>. Your
@@ -840,9 +865,15 @@ export default function App() {
               onClick={() =>
                 setBillingAccountAlerts((current) => current.slice(1))
               }
-              className="mt-5 rounded-md bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-600 focus:ring-offset-2"
+              className={`mt-5 rounded-md px-4 py-2 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                billingAccountAlerts[0].status === 'recognized'
+                  ? 'bg-emerald-700 hover:bg-emerald-800 focus:ring-emerald-600'
+                  : 'bg-amber-700 hover:bg-amber-800 focus:ring-amber-600'
+              }`}
             >
-              Review bill
+              {billingAccountAlerts[0].status === 'recognized'
+                ? 'Continue'
+                : 'Review bill'}
             </button>
           </section>
         </div>

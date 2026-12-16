@@ -1,3 +1,5 @@
+import type { BillingAccountMatchStatus } from '../types/schema.ts';
+
 export const EXPECTED_BILLING_ACCOUNT_NAME =
   'SHRI DHANLAXMI GENERIC MEDICAL STORE PVT LTD';
 
@@ -68,5 +70,26 @@ export function isExpectedBillingAccountName(name: string): boolean {
     hasExpectedToken(tokens, term)
   ).length;
 
-  return hasDhanlaxmi && matchedBusinessTerms >= 2;
+  return hasDhanlaxmi && matchedBusinessTerms >= 1;
+}
+
+export function getBillingAccountMatchStatus(
+  name: string
+): BillingAccountMatchStatus {
+  if (!name.trim()) return 'unknown';
+
+  const normalizeFullName = (value: string) =>
+    value
+      .toUpperCase()
+      .replace(/1/g, 'I')
+      .replace(/0/g, 'O')
+      .replace(/[^A-Z0-9]/g, '');
+
+  if (
+    normalizeFullName(name) ===
+    normalizeFullName(EXPECTED_BILLING_ACCOUNT_NAME)
+  ) {
+    return 'exact';
+  }
+  return isExpectedBillingAccountName(name) ? 'recognized' : 'mismatch';
 }
