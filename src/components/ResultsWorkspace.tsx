@@ -47,6 +47,7 @@ export function ResultsWorkspace({
   const [scope, setScope] = useState<'selected' | 'all'>('selected');
   const [showPdfPreview, setShowPdfPreview] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
 
   const completedBills = bills.filter((b) => b.status === 'completed');
   const totalCombinedRows = completedBills.reduce((sum, b) => sum + b.rows.length, 0);
@@ -203,6 +204,15 @@ export function ResultsWorkspace({
   }));
 
   const displayRows = scope === 'all' ? combinedRows : selectedRows;
+  const filteredDisplayRows = displayRows.filter((entry) =>
+    schema.columns.every((col) => {
+      const filterValue = columnFilters[col.id];
+      if (!filterValue) return true;
+      const cellValue =
+        col.type === 'static' ? (col.defaultValue ?? '') : (entry.row[col.id] ?? '');
+      return String(cellValue) === filterValue;
+    })
+  );
 
   return (
     <div className="h-full flex flex-col">
@@ -410,7 +420,7 @@ export function ResultsWorkspace({
           {((scope === 'selected' && selectedBill.status === 'completed') ||
             scope === 'all') && (
             <>
-              {displayRows.length === 0 ? (
+              {filteredDisplayRows.length === 0 ? (
                 <div className="bg-white border border-slate-200 rounded-lg p-10 text-center space-y-2">
                   <FileText className="w-6 h-6 text-slate-400 mx-auto" />
                   <p className="text-sm font-medium text-slate-800">
@@ -439,14 +449,49 @@ export function ResultsWorkspace({
                               col.type === 'currency' ||
                               col.type === 'number' ||
                               col.type === 'integer';
+                            const uniqueValues = Array.from(
+                              new Set(
+                                displayRows
+                                  .map((entry) =>
+                                    col.type === 'static'
+                                      ? (col.defaultValue ?? '')
+                                      : (entry.row[col.id] ?? '')
+                                  )
+                                  .map((value) => String(value))
+                                  .filter((value) => value !== '')
+                              )
+                            ).sort((a, b) => a.localeCompare(b));
                             return (
                               <th
                                 key={col.id}
-                                className={`sticky top-0 z-10 bg-slate-50 py-2.5 px-3 min-w-[130px] whitespace-nowrap font-mono ${
+                                className={`sticky top-0 z-10 bg-slate-50 py-2.5 px-3 min-w-[130px] ${
                                   isNumeric ? 'text-right' : 'text-left'
                                 }`}
                               >
-                                {col.header}
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="whitespace-nowrap">{col.header}</span>
+                                  {uniqueValues.length > 0 && (
+                                    <select
+                                      aria-label={`Filter ${col.header}`}
+                                      title={`Filter ${col.header}`}
+                                      value={columnFilters[col.id] ?? ''}
+                                      onChange={(e) =>
+                                        setColumnFilters((current) => ({
+                                          ...current,
+                                          [col.id]: e.target.value,
+                                        }))
+                                      }
+                                      className="h-6 max-w-[120px] rounded border border-slate-300 bg-white px-1 text-[10px] font-normal text-slate-700 outline-none focus:border-blue-600"
+                                    >
+                                      <option value="">All</option>
+                                      {uniqueValues.map((value) => (
+                                        <option key={value} value={value}>
+                                          {value}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  )}
+                                </div>
                               </th>
                             );
                           })}
@@ -454,7 +499,7 @@ export function ResultsWorkspace({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 text-xs">
-                        {displayRows.map((entry, idx) => (
+                        {filteredDisplayRows.map((entry, idx) => (
                           <tr
                             key={`${entry.billId}_${entry.rowIndex}`}
                             className="hover:bg-slate-50/70"
