@@ -470,27 +470,25 @@ export function ResultsWorkspace({
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="whitespace-nowrap">{col.header}</span>
-                                  {uniqueValues.length > 0 && (
-                                    <select
-                                      aria-label={`Filter ${col.header}`}
-                                      title={`Filter ${col.header}`}
-                                      value={columnFilters[col.id] ?? ''}
-                                      onChange={(e) =>
-                                        setColumnFilters((current) => ({
-                                          ...current,
-                                          [col.id]: e.target.value,
-                                        }))
-                                      }
-                                      className="h-6 max-w-[120px] rounded border border-slate-300 bg-white px-1 text-[10px] font-normal text-slate-700 outline-none focus:border-blue-600"
-                                    >
-                                      <option value="">All</option>
-                                      {uniqueValues.map((value) => (
-                                        <option key={value} value={value}>
-                                          {value}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  )}
+                                  <select
+                                    aria-label={`Filter ${col.header}`}
+                                    title={`Filter ${col.header}`}
+                                    value={columnFilters[col.id] ?? ''}
+                                    onChange={(e) =>
+                                      setColumnFilters((current) => ({
+                                        ...current,
+                                        [col.id]: e.target.value,
+                                      }))
+                                    }
+                                    className="h-6 max-w-[120px] rounded border border-slate-300 bg-white px-1 text-[10px] font-normal text-slate-700 outline-none focus:border-blue-600"
+                                  >
+                                    <option value="">All</option>
+                                    {uniqueValues.map((value) => (
+                                      <option key={value} value={value}>
+                                        {value}
+                                      </option>
+                                    ))}
+                                  </select>
                                 </div>
                               </th>
                             );
